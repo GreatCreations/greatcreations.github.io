@@ -100,6 +100,16 @@ transition:transform .18s cubic-bezier(.34,1.56,.64,1);
 .halo,.mark,.stage.open .shock{animation:none}
 .disc,.orb,.mark img{transition:none}
 }
+/* asked before the store opens, when this page is shown inside another page (the store can't be shown inside one) */
+.ask{position:fixed;inset:0;display:none;place-items:center;background:rgba(1,2,7,.62);z-index:10;-webkit-user-select:none;user-select:none}
+.ask.show{display:grid}
+.ask .box{width:min(340px,86vw);padding:20px 22px 18px;border-radius:14px;background:var(--panel);border:1px solid var(--copper);box-shadow:0 10px 40px rgba(0,0,0,.6);color:var(--ink);text-align:center}
+.ask h2{font-size:17px;font-weight:600;margin-bottom:6px}
+.ask p{font-size:13.5px;line-height:1.45;opacity:.8;margin-bottom:16px}
+.ask .row{display:flex;gap:10px;justify-content:center}
+.ask a,.ask button{font:600 14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:9px 16px;border-radius:9px;cursor:pointer;text-decoration:none;border:1px solid var(--copper)}
+.ask a{background:var(--copper);color:#fff}.ask a:hover{background:var(--copper-hover)}.ask a:active{background:var(--copper-pressed)}
+.ask button{background:transparent;color:var(--ink)}.ask button:hover{border-color:var(--copper-hover);color:#fff}
 </style>
 </head>
 <body>
@@ -109,10 +119,15 @@ transition:transform .18s cubic-bezier(.34,1.56,.64,1);
 <div class="shock"></div>
 <a class="orb o-top" href="https://greatcreationstudios.greatcreations.art/" tabindex="-1"><span>Studios</span><i></i></a>
 <a class="orb o-right" href="applications.html" tabindex="-1"><span>Apps</span><i></i></a>
-<a class="orb o-bottom" href="https://greatcreations.ca/" tabindex="-1"><span>Store</span><i></i></a>
+<a class="orb o-bottom" href="https://greatcreations.ca/" tabindex="-1" data-own-tab><span>Store</span><i></i></a>
 <a class="orb o-left" href="https://greatcreations.art/portfolio/" tabindex="-1"><span>Portfolio</span><i></i></a>
 <button class="mark" aria-expanded="false" aria-label="Open menu"><img src="gcs-mark.png" alt="Great Creation Studios" draggable="false"></button>
 </main>
+<div class="ask" role="dialog" aria-modal="true" aria-labelledby="askTitle"><div class="box">
+<h2 id="askTitle">Open the store in a new tab?</h2>
+<p>The store can't open inside this screen, so it opens in its own browser tab.</p>
+<div class="row"><a id="askGo" href="https://greatcreations.ca/" target="_blank" rel="noopener">Open in new tab</a><button id="askNo" type="button">Stay here</button></div>
+</div></div>
 <script>
 // Signed-in admins go to the admin version of this page. Its address comes from the admin panel
 // (admin-only), and ok.js there must load first, so nobody is sent to an address they cannot reach.
@@ -125,6 +140,13 @@ s.onload=()=>{if(window.__studiosTailnet)location.replace(d.url)};
 document.head.appendChild(s);
 }).catch(()=>{});
 const stage=document.querySelector('.stage'),mark=document.querySelector('.mark'),orbs=document.querySelectorAll('.orb');
+let framed=false;try{framed=window.self!==window.top}catch(e){framed=true}
+const askEl=document.querySelector('.ask'),askGo=document.getElementById('askGo'),askNo=document.getElementById('askNo');
+const ask=href=>{askGo.href=href;askEl.classList.add('show');askGo.focus()};
+const unask=()=>askEl.classList.remove('show');
+askGo.addEventListener('click',()=>setTimeout(unask,0));
+askNo.addEventListener('click',unask);
+askEl.addEventListener('click',e=>{if(e.target===askEl)unask()});
 // Sounds are the Observatory's (greatcreationstudios.greatcreations.art/observatory.html), on one AudioContext.
 let audio;
 const ctx=()=>audio=audio||new (window.AudioContext||window.webkitAudioContext)();
@@ -160,6 +182,9 @@ orbs.forEach(o=>o.addEventListener('click',e=>{
 // (button>0 rather than !==0: some mobile browsers report a tap's button as -1 or leave it out)
 if(e.button>0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
 e.preventDefault();
+// Shown inside another page (the Holy Sheet printer's screen, say)? Links that can't be shown inside one ask first, then
+// open in their own tab (from the click on the dialog's button, so the browser allows the new tab).
+if(o.hasAttribute('data-own-tab')&&framed){sunSound();ask(o.href);return}
 let gone=false;const go=()=>{if(!gone){gone=true;location.href=o.href}};
 sunSound().then(go);
 setTimeout(go,1500);
@@ -171,7 +196,7 @@ mark.setAttribute('aria-expanded',open);
 mark.setAttribute('aria-label',open?'Close menu':'Open menu');
 orbs.forEach(o=>o.tabIndex=open?0:-1);
 });
-addEventListener('keydown',e=>{if(e.key==='Escape'&&stage.classList.contains('open'))mark.click()});
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(askEl.classList.contains('show')){unask();return}if(stage.classList.contains('open'))mark.click()});
 addEventListener('contextmenu',e=>e.preventDefault());
 </script>
 </body>
