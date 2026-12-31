@@ -1106,6 +1106,7 @@ function peekTick(){
   if(!PEEK.p&&!PEEK.want)return;const busy=S.jump||S.auto||S.scrubbing||Math.abs(S.pos-S.a)>1e-3;
   if(S.lift||S.over.open||S.scrubbing){peekEnd();return;}
   if(PEEK.want){if(busy)return;const p=PEEK.want;PEEK.want=null;PEEK.p=p;if(S.bind.indexOf(p)>=0)startPreview(p);}
+  if(S.jump&&S.jump.silent){PEEK.want=PEEK.p;PEEK.p=null;endPreview();return;} // a switch rearranged the page: open again once it has settled
   if(busy||!(S.preview&&S.preview.on)&&!(S.card&&S.card.on))peekEnd();
 }
 function setPeek(v){PEEK.on=v;if(!v)peekEnd();const b=D.querySelector('#rail .peekb');if(b)b.setAttribute('aria-pressed',String(v));announce(v?'Tap a module to preview it':'Modules work as usual');}
@@ -1737,31 +1738,33 @@ function bindInput(){
     markInput();
     if(S.over.open){gest={mode:'otap',p:null};return;}
     gest={mode:'idle',p,t0:now(),goal0:S.pos};
-    if(e.pointerType!=='mouse'){
+    if(e.pointerType!=='mouse'&&!PEEK.on){
       gest.lp=setTimeout(()=>{if(gest&&gest.mode==='idle'&&p)startPreview(p);},170);
       gest.hold=setTimeout(()=>{if(gest&&gest.mode==='idle'&&p&&!spotAt(S.a,p.slot)){endPreview();gest.mode='lift';toggleLift(p,{detail:1});}},400);
     }
   };
   let ctl=null;
-  st.addEventListener('pointerdown',e=>{ctl=null;if(e.pointerType==='mouse'||S.over.open||PTR.size)return;const p=pieceFrom(e.target);if(!p)return;
+  st.addEventListener('pointerdown',e=>{ctl=null;if(PEEK.on||e.pointerType==='mouse'||S.over.open||PTR.size)return;const p=pieceFrom(e.target);if(!p)return;
     const c=ctl={id:e.pointerId,x:e.clientX,y:e.clientY,t:setTimeout(()=>{if(ctl===c&&!gest&&!S.lift&&p.slot){c.seen=true;startPreview(p);}},230)};},true);
   const still=e=>{const c=ctl;if(!c||c.id!==e.pointerId)return;if(e.type==='pointermove'&&Math.hypot(e.clientX-c.x,e.clientY-c.y)<10)return;
     clearTimeout(c.t);if(c.seen)endPreview();if(e.type!=='pointermove')OVR.seen=c.seen;ctl=null;};
   for(const t of ['pointermove','pointerup','pointercancel'])addEventListener(t,still,true);
   st.addEventListener('touchend',e=>{if(OVR.seen){OVR.seen=false;e.preventDefault();}},{capture:true,passive:false}); // a peek at the number box does not open the keyboard
   st.addEventListener('pointerdown',down);overHost.addEventListener('pointerdown',down);
-  let tap=null;
+  let tap=null,live=false; // live: the tap also works the control under it
+  const works=(t,p)=>!!(p&&t.closest&&!t.closest('.grip')&&t.closest('button,input,[role=slider],[role=switch],.sld,.ring')&&(p===PEEK.p||p.kind==='dial'||p.kind==='slider'||p.kind==='toggles'));
   const inside=t=>st.contains(t)||OVR.spines.contains(t),lineOf=t=>{const b=t.closest&&t.closest('#spines button');return b?S.bind[S.bindComp.slots.findIndex(s=>s.sid===b.dataset.line)]:null;};
   addEventListener('pointerdown',e=>{const t=e.target;if(!PEEK.on||onLaunch(t))return;
     if(S.over.open||S.lift||!inside(t)){peekEnd(t.closest&&t.closest('.holdb'));return;}
     if(PTR.size){tap=null;return;}
+    const on=pieceFrom(t);live=works(t,on);if(live){tap={id:e.pointerId,x:e.clientX,y:e.clientY,p:on,live};return;}
     e.stopPropagation();tap={id:e.pointerId,x:e.clientX,y:e.clientY,p:pieceFrom(t)||lineOf(t)};
     down(e);if(gest){clearTimeout(gest.lp);clearTimeout(gest.hold);}try{st.setPointerCapture(e.pointerId);}catch(_){}
   },true);
   addEventListener('pointerup',e=>{const c=tap;if(!c||c.id!==e.pointerId)return;tap=null;
-    if(S.lift||Math.hypot(e.clientX-c.x,e.clientY-c.y)>(e.pointerType==='mouse'?5:10))return;c.p?peekAt(c.p):peekEnd();});
+    if(c.live){peekAt(c.p);return;}if(S.lift||Math.hypot(e.clientX-c.x,e.clientY-c.y)>(e.pointerType==='mouse'?5:10))return;c.p?peekAt(c.p):peekEnd();});
   addEventListener('pointercancel',()=>{tap=null;});
-  for(const n of ['click','mousedown','touchend'])addEventListener(n,e=>{if(!PEEK.on||S.over.open||S.lift||!inside(e.target)||n==='click'&&!e.detail)return;e.preventDefault();if(n==='click')e.stopPropagation();},{capture:true,passive:false}); // a tap only peeks: nothing turns, switches or types
+  for(const n of ['click','mousedown','touchend'])addEventListener(n,e=>{if(!PEEK.on||live||S.over.open||S.lift||!inside(e.target)||n==='click'&&!e.detail)return;e.preventDefault();if(n==='click')e.stopPropagation();},{capture:true,passive:false}); // the first tap on a page list, number box or button only peeks; while its peek is open, it works
   const move=e=>{
     const q=PTR.get(e.pointerId);if(!q)return;q.x=e.clientX;q.y=e.clientY;
     if(!gest)return;
