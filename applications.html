@@ -69,7 +69,13 @@
    The numbers on the modules always stay.
    ====================================================================== */
 const SPOTS = [
-
+  {
+    page: 299,
+    component: "dial",
+    title: "40Hz Light & Sound",
+    window: { kind: "site", src: "https://aurora-gracewood.com/40Hz/" },
+    link: "https://aurora-gracewood.com/40Hz/"
+  },
 ];
 </script>
 
@@ -1421,7 +1427,9 @@ function winOpen(e,tw,th){
   winClose();
   if(!WIN.host){WIN.host=D.createElement('div');WIN.host.id='win';WIN.host.setAttribute('aria-hidden','true');
     WIN.inner=el('div','wi',WIN.host);D.body.insertBefore(WIN.host,D.getElementById('ov'));}
-  const w=e.w,fit=w.fit,cur={key:e.key,tw,th,layers:[],media:[]};WIN.cur=cur;
+  const skew=e.w.kind==='site';
+  if(skew){tw=Math.max(1,tw-Math.round(slab(tw,th,1,S.M.notch,1).dx));const z=clamp(640/tw,1,2.4);tw=Math.round(tw*z);th=Math.round(th*z);} // the page is laid out up to 640 wide
+  const w=e.w,fit=w.fit,cur={key:e.key,skew,tw,th,layers:[],media:[]};WIN.cur=cur;
   WIN.inner.style.width=tw+'px';WIN.inner.style.height=th+'px';
   const rank=n=>n.card?0:n.poster?1:2;
   const show=()=>{if(WIN.cur!==cur)return;let b=null;for(const l of cur.layers)if(l.ok&&(!b||rank(l)>rank(b)))b=l;for(const l of cur.layers)l.hidden=l!==b;cur.ready=b;};
@@ -1485,6 +1493,8 @@ function winFrame(pv,g,a){
   h.style.display='block';h.style.transform='translate('+g[0].toFixed(1)+'px,'+g[1].toFixed(1)+'px)';
   h.style.width=W.toFixed(1)+'px';h.style.height=Hh.toFixed(1)+'px';
   h.style.clipPath=polyCss(s.P.map(p=>[p[0]+ins,p[1]+ins]));
+  if(cur.skew){const dx=slab(W,Hh,a,S.M.notch,1).dx,k=Math.max((W-dx)/cur.tw,Hh/cur.th);
+    WIN.inner.style.transform='matrix('+k.toFixed(4)+',0,'+(dx*(1-2*a)/Hh*k).toFixed(4)+','+k.toFixed(4)+','+(dx*a).toFixed(1)+',0)';if(cur.tick)cur.tick();return;}
   const k=Math.max(W/cur.tw,Hh/cur.th);
   WIN.inner.style.transform='translate('+((W-cur.tw*k)/2).toFixed(1)+'px,'+((Hh-cur.th*k)/2).toFixed(1)+'px) scale('+k.toFixed(4)+')';
   if(cur.tick)cur.tick();
