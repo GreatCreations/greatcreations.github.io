@@ -53,7 +53,7 @@
      "toggles"   the bank of four switches
      "menu"      the list of page numbers with tiny layout pictures
      "trace"     the dark slab with moving lines, like a scope
-     "field"     the four-digit number you can type into (4172)
+     "field"     the number box: the set number, then drums that compute; type 000 to 999 to go to a set
      "readout"   a big page number with small live figures under it
      "panel"     a plain solid slab with a ruler and its size (0312×0188);
                  "panel 2" is the second one on pages that have two
@@ -248,6 +248,12 @@ html.light .sld .trk{background:var(--ink)}
 .trc{position:absolute;display:block}
 
 /* field */
+.fld.num input:not(:focus){color:transparent}
+.fld.num input:focus+.drm{visibility:hidden}
+.drm{position:absolute;inset:0;margin:auto 0;height:min(100%,1.75em);padding:0 16px;display:flex;overflow:hidden;pointer-events:none;color:var(--paper);font:700 34px/1 var(--mono);font-variant-numeric:tabular-nums;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);-webkit-mask:linear-gradient(transparent,#000 24%,#000 76%,transparent);mask:linear-gradient(transparent,#000 24%,#000 76%,transparent)}
+.drm b{position:relative;width:calc(1ch + .12em);height:100%;font:inherit}
+.drm i{position:absolute;left:0;top:0;height:1100%;width:100%;display:block;font:inherit;will-change:transform}
+.drm u{display:flex;align-items:center;height:calc(100%/11);text-decoration:none}
 .fld{position:absolute;display:flex;align-items:center}
 .fld input{width:100%;height:100%;background:var(--ink);color:var(--paper);border:0;font:700 34px/1 var(--mono);letter-spacing:.12em;padding:0 16px;caret-color:var(--c);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);outline:none;user-select:text;-webkit-user-select:text;font-variant-numeric:tabular-nums;touch-action:manipulation}
 .fld input:focus-visible{box-shadow:inset 0 0 0 3px var(--c)}
@@ -1119,11 +1125,11 @@ KINDS.trace={
     const L=(p.dx||0)*dpr+16*dpr,R=W-L,T=16*dpr,B=Hh-16*dpr;
     c.globalAlpha=.35;c.lineWidth=1;c.beginPath();for(let i=0;i<=8;i++){const y=T+(B-T)*i/8;c.moveTo(L,y);c.lineTo(L+6*dpr,y);c.moveTo(R-6*dpr,y);c.lineTo(R,y);}c.stroke();
     c.globalAlpha=1;
-    let k=0;const list=[...S.pieces].filter(q=>!q.hid);const n=list.length||1;
+    const fq=S.reduced?0:S.gf||0,sp=S.reduced?1:2;c.save();c.beginPath();c.rect(L,0,R-L,Hh);c.clip();let k=0;const list=[...S.pieces].filter(q=>!q.hid);const n=list.length||1;
     for(const q of list){const hst=q.hist,len=hst.length;c.globalAlpha=q===p?1:.28+.6*(k%3===0);
       c.lineWidth=(q===p?2.2:1.2)*dpr;c.beginPath();const lane=(B-T)/n,base=T+lane*(k+.82);
-      for(let i=0;i<len;i++){const v=hst[(q.hi+i)%len],x=L+(R-L)*i/(len-1),y=base-clamp(v/900,0,1)*lane*2.6;i?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();k++;}
-    c.globalAlpha=1;
+      for(let i=0;i<len;i++){const v=hst[(q.hi+i)%len],x=L+(R-L)*(i-fq)/(len-sp),y=base-clamp(v/900,0,1)*lane*2.6;i?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();k++;}
+    c.restore();c.globalAlpha=1;
     // the playhead: where this composition sits between its neighbours
     const fr=S.jump?S.jump.t/S.jump.dur:Math.abs(S.pos-S.a);const px=L+(R-L)*clamp(fr,0,1);
     c.fillRect(px-dpr,T,2*dpr,B-T);
@@ -1131,21 +1137,43 @@ KINDS.trace={
   destroy(p){if(p.demo&&p.demo.destroy)try{p.demo.destroy();}catch(e){}}
 };
 
-/* Field: type a seed and the rehearsal re-scores itself from it. */
+/* Field: three drums like a mechanical counter. They rest on the set number while the page moves and one second after, then hunt, count and settle on
+   numbers of their own, as if something is being worked out. In focus it is the set number, ready to be typed over. */
+const setNo=()=>pad(mod(S.jump&&S.jump.P&&S.jump.P.B?S.jump.P.B.idx:S.a,1000));
+function drums(p){
+  const o=el('div','drm',p.box);o.setAttribute('aria-hidden','true');p.dr=[0,1,2].map(i=>{const c=el('b','',o),s=el('i','',c);for(let n=0;n<11;n++)el('u','',s).textContent=n%10;const d=+setNo()[i];return{s,pos:d,v:0,to:d};});
+  p.key=null;p.step=0;p.next=0;
+}
+function turnTo(p,str,spin){ // every drum takes the short way round, or whole turns when it is hunting
+  p.dr.forEach((d,i)=>{const at=Math.round(d.to),n=+str[i],k=mod(n-at,10);d.to=at+(spin?k+10*spin:k>5?k-10:k);});
+}
+function runDrums(p){
+  const t=now(),dt=Math.min(.05,(t-(p.dt0||t))/1000),n=setNo();p.dt0=t;if(D.activeElement===p.inp)S.lastInput=t; // the page waits while someone is typing
+  if(n!==p.key||S.jump||S.scrubbing||S.reduced){if(n!==p.key||p.step){p.key=n;p.step=0;turnTo(p,n);}p.next=t+1000;}
+  else if(t>p.next){const any=()=>pad(Math.random()*999|0);
+    if(!p.step||p.left<=0){const q=Math.random();p.step=q<.45?1:q<.75?2:3;p.left=p.step===1?5+(Math.random()*6|0):p.step===2?8+(Math.random()*10|0):1;} // 1 hunts, 2 counts, 3 swings to one number
+    p.left--;
+    if(p.step===1){turnTo(p,any());p.next=t+110+Math.random()*90;}
+    else if(p.step===2){const c=p.dr.map(d=>mod(Math.round(d.to),10)).join('');turnTo(p,pad((+c+1)%1000));p.next=t+130;}
+    else{turnTo(p,any(),1);p.next=t+900;}
+    if(p.left<=0)p.next=t+900+Math.random()*900; // settled: it holds the answer a moment
+  }
+  p.dr.forEach((d,i)=>{const k=S.reduced?900:190-i*22,c=2*Math.sqrt(k)*(S.reduced?1:.62);for(let q=0;q<2;q++){d.v+=(k*(d.to-d.pos)-c*d.v)*dt/2;d.pos+=d.v*dt/2;}
+    const y=(-mod(d.pos,10)*100/11).toFixed(2);if(y!==d.y){d.y=y;d.s.style.transform='translateY('+y+'%)';}});
+}
 KINDS.field={
   build(p,d){p.box=el('div','fld',p.sl);const i=el('input','',p.box);p.inp=i;
-    if(p.data.global){i.value=pad(S.seed,4);i.inputMode='numeric';i.maxLength=4;i.setAttribute('aria-label','Type a set number, 000 to 999');i.pattern='[0-9]*';
+    if(p.data.global){p.box.classList.add('num');drums(p);i.value=setNo();i.inputMode='numeric';i.maxLength=4;i.setAttribute('aria-label','Type a set number, 000 to 999');i.pattern='[0-9]*';
       i.addEventListener('input',()=>{i.value=i.value.replace(/\D/g,'').slice(0,4);tick('key');markInput();p.typed=true;clearTimeout(p.t);if(+i.value>999)p.t=setTimeout(()=>{p.typed=false;const v=+i.value;if(v>999&&v!==S.seed)setSeed(v);},450);});
       const done=()=>{if(!p.typed)return;p.typed=false;clearTimeout(p.t);if(!i.value)return;const v=+i.value;if(v>999){if(v!==S.seed)setSeed(v);return;}markInput();jumpTo(S.a-mod(S.a,1000)+v);};
       i.enterKeyHint='go';i.addEventListener('blur',done);i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i.blur();}});
       i.addEventListener('pointerdown',()=>{p.fresh=D.activeElement!==i;});i.addEventListener('click',()=>{if(p.fresh){p.fresh=false;i.select();}});}
     else{i.value=d.value||'';i.setAttribute('aria-label',d.label||'Field');i.addEventListener('input',()=>tick('key'));}
     i.addEventListener('pointerdown',e=>e.stopPropagation());i.addEventListener('keydown',e=>e.stopPropagation());i.spellcheck=false;i.autocomplete='off';
-    i.addEventListener('focus',()=>{if(p.tt&&p.data.global){i.value=pad(S.seed,4);i.style.fontSize=p.fs;i.select();}});},
+    if(p.data.global){i.addEventListener('focus',()=>{i.value=setNo();i.select();clearTimeout(OVR.ht);if(PEEK.p||PEEK.want)peekEnd();else endPreview();});i.addEventListener('blur',()=>{p.key=null;});}},
   layout(p,w,h,dx){p.box.style.cssText='left:'+(dx*.6+10)+'px;right:'+(dx*.6+10)+'px;top:'+Math.max(6,h*.18)+'px;bottom:'+Math.max(6,h*.18)+'px';
-    p.inp.style.fontSize=p.fs=clamp(Math.min(h*.42,w*(p.data.global?.13:.07)),14,64)+'px';p.fw=w-2*(dx*.6+10);p.fh=h;p.ftt=null;},
-  tick(p){if(p.data.global&&D.activeElement!==p.inp){const tt=spotTitle(p);p.tt=tt;const v=tt||pad(S.seed,4);if(p.inp.value!==v)p.inp.value=v;
-    if(tt!==p.ftt){p.ftt=tt;p.inp.style.fontSize=tt?clamp(Math.min(p.fh*.36,(p.fw-32)/(tt.length*.82)),12,64)+'px':p.fs;}}}
+    p.inp.style.fontSize=p.fs=clamp(Math.min(h*.42,w*(p.data.global?.13:.07)),14,64)+'px';if(p.dr)p.dr[0].s.parentNode.parentNode.style.fontSize=p.fs;},
+  tick(p){if(!p.dr)return;if(D.activeElement!==p.inp){const v=setNo();if(p.inp.value!==v)p.inp.value=v;}runDrums(p);}
 };
 
 /* Panel: solid mass that measures itself while it moves. */
@@ -1308,19 +1336,25 @@ function frame(){
   S.leanV=S.leanV||new SV([S.tog.lean>0?1:0]);S.leanV.set(0,S.tog.lean>0?1:0);S.leanV.step(dt,reduced?400:190,reduced?1:.55);
   const av=clamp(S.leanV.v[0],-.08,1.08);
   if(TR.step){S.stepAcc=(S.stepAcc||0)+dt;S.stepGo=S.stepAcc>=TR.step;if(S.stepGo)S.stepAcc=0;}
+  // the graph's paper runs slowly while the page is still and at full speed while it moves, easing between the two
+  {const go=S.rec?1:.3;S.gv=S.gv==null?.3:S.gv+(go-S.gv)*(1-Math.exp(-dt*(S.rec?9:2.2)));S.gf=(S.gf||0)+S.gv*dt*60;S.gn=Math.min(4,Math.floor(S.gf));S.gf-=Math.floor(S.gf);S.gs=(S.gs||0)+S.gn;}
   for(const p of S.pieces){
     if(!tg.has(p)){p.sv.set(2,0);p.sv.set(3,0);}
     const e=p.sv.step(dt,S.lift&&S.lift.p===p?600:k,S.lift&&S.lift.p===p?.9:z);
-    if(S.rec){p.hist[p.hi]=e;p.hi=(p.hi+1)%p.hist.length;}energy+=e;p.av=av;
+    p.hpk=Math.max(p.hpk||0,e);if(reduced?S.rec:S.gn){const v=reduced?e:p.hpk+idleSignal(p,S.gs/60);for(let q=reduced?1:S.gn;q--;){p.hist[p.hi]=v;p.hi=(p.hi+1)%p.hist.length;}p.hpk=0;}energy+=e;p.av=av;
     if(!TR.step||S.stepGo)renderPiece(p,av,dt);
   }
-  // the trace holds the last movement on screen, like a scope in hold mode, and records again when anything moves
+  // the readout's bars record when anything moves
   S.rec=energy>40||(S.recTail=(energy>40?30:Math.max(0,(S.recTail||0)-1)))>0;
   if(S.rec){S.energyHist[S.ehi]=clamp(energy/2500,0,1);S.ehi=(S.ehi+1)%S.energyHist.length;}
   drawOverlay(dt);
   stepOverview(dt);
   updateScrub();
   requestAnimationFrame(frame);
+}
+function idleSignal(p,x){ // each line has its own pace: a slow swell, a ripple, and now and then a spike
+  const q=p.sig0||(p.sig0=[.55+Math.random()*.9,Math.random()*9,.18+Math.random()*.22]),b=(x*q[2]+q[1])%1-.5;
+  return 165+115*Math.sin(x*1.7*q[0]+q[1])+75*Math.sin(x*5.3*q[0]+q[1]*2)+480*Math.exp(-b*b/.0009);
 }
 function renderPiece(p,av,dt){
   const v=p.sv.v,w=v[2],h=v[3];
@@ -1454,6 +1488,7 @@ function relBig(p,r,line){ // centred on where the peek would be (or standing on
   const w=Math.min(M.sw-(ph?40:60),clamp(M.W*.38,M.H<500?340:460,640)*(cols<2?.8:1)),base=line?r.y+r.h:M.sy+M.sh,rh=clamp(w/cols*.25,44,74),h=Math.min(rows*rh+w*.16+(n<related(e.app).length?w*.06:0),(base-M.sy)*.94);
   return{x:clamp(r.x+r.w/2-w/2,M.sx,M.sx+M.sw-w-46),y:line?base-h:clamp(r.y+r.h/2-h/2,M.sy,M.sy+M.sh-h),w,h};}
 function startPreview(p){
+  if(p.dr&&D.activeElement===p.inp)return; // never over the number while it is being typed
   if(!p||S.over.open)return;
   if(p.slot&&p.slot.dock){openCard(p,p.slot.rect);return;}
   let to=dryNext(p);if(!to)return;if(!(OV.slot&&OV.slot.dock))to=relBig(p,to);
