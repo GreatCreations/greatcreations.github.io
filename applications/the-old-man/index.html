@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Old Man</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#0b0620 url(sky.jpg) center/cover}canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab;touch-action:none}canvas.held{cursor:grabbing}</style></head>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0b0620 url(sky.jpg?v=2bfbb6ad) center/cover}canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab;touch-action:none}canvas.held{cursor:grabbing}</style></head>
 <body><canvas id="c"></canvas><script type="module">
-import {Man,birth} from './man.js'
-import {Hands} from './hands.js'
-const c=document.getElementById('c'),[J,B]=await Promise.all([fetch('man.json').then(r=>r.json()),fetch('man.bin.gz').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]),him=birth(c,J,B,matchMedia('(pointer:coarse)').matches?1024:2048)
+import {Man,birth} from './man.js?v=7602e28b'
+import {Hands} from './hands.js?v=8eb227bc'
+const c=document.getElementById('c'),[J,B]=await Promise.all([fetch('man.json?v=9f94d4e9').then(r=>r.json()),fetch('man.bin.gz?v=c4dbd4c0').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]),him=birth(c,J,B,matchMedia('(pointer:coarse)').matches?1024:2048)
 const man=new Man({ground:()=>0,floor:()=>-99,half:()=>9});man.x=0;const hands=man.free=new Hands();man.fine=1
 let P=1,dpr=1,sharp=1;const C=[0,0,.98],cam=[Math.cos(.07),Math.sin(.07)]
 const size=()=>{dpr=Math.min(2,devicePixelRatio||1)*sharp;c.width=Math.round(innerWidth*dpr);c.height=Math.round(innerHeight*dpr);P=Math.min(innerHeight*.335,innerWidth*.40);man.view={c:C,box:Math.max(innerWidth,innerHeight)/2/P+.02,ext:3.1,lens:9}};size();addEventListener('resize',size)

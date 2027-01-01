@@ -1,5 +1,5 @@
 // What happens to him when you take him in your hand: weight, spin, and everything loose on him following.
-import {kit} from './man.js'
+import {kit} from './man.js?v=7602e28b'
 const {V,add,sub,mul,dot,cross,len,nor,mix,clamp,sst,mm,T4,rot,ap,dir,about,H,MC,CT,ANK,S3}=kit,{exp,sqrt,min,max,abs,sin,cos,hypot}=Math
 const G=9,C0=V(0,0,.98)
 const qmul=(a,b)=>[a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]]
