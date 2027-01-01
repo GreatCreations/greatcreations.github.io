@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Old Man</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0b0620 url(sky.jpg) center/cover}canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;cursor:grab;touch-action:none}canvas.held{cursor:grabbing}</style></head>
+<body><canvas id="c"></canvas><script type="module">
+import {Man,birth} from './man.js'
+import {Hands} from './hands.js'
+const c=document.getElementById('c'),[J,B]=await Promise.all([fetch('man.json').then(r=>r.json()),fetch('man.bin.gz').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]),him=birth(c,J,B,matchMedia('(pointer:coarse)').matches?1024:2048)
+const man=new Man({ground:()=>0,floor:()=>-99,half:()=>9});man.x=0;const hands=man.free=new Hands();man.fine=1
+let P=1,dpr=1,sharp=1;const C=[0,0,.98],cam=[Math.cos(.07),Math.sin(.07)]
+const size=()=>{dpr=Math.min(2,devicePixelRatio||1)*sharp;c.width=Math.round(innerWidth*dpr);c.height=Math.round(innerHeight*dpr);P=Math.min(innerHeight*.335,innerWidth*.40);man.view={c:C,box:Math.max(innerWidth,innerHeight)/2/P+.02,ext:3.1,lens:9}};size();addEventListener('resize',size)
+// the ball in your hand: in the middle it rolls any way you push, near its edge it turns like a wheel
+const ball=e=>{const x=(e.clientX-innerWidth/2)/P,z=-(e.clientY-innerHeight/2)/P,r=Math.hypot(x,z),R=1.15,k=r>R?R/r:1,d=Math.sqrt(Math.max(.16,R*R-(r*k)**2));return{x,z,p:[x*k,-d,z*k]}}
+let last=null;c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);last={...ball(e),t:e.timeStamp};hands.grab(last.p);c.classList.add('held')})
+c.addEventListener('pointermove',e=>{if(!last)return;for(const q of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const b=ball(q),dt=(q.timeStamp-last.t)/1000;if(dt<=0)continue;hands.drag(b.p,[b.x-last.x,0,b.z-last.z],dt);last={...b,t:q.timeStamp}}})
+const let_go=e=>{if(!last)return;if(e.timeStamp-last.t>90)hands.w=hands.w.map(v=>v*.2);last=null;hands.drop();c.classList.remove('held')};c.addEventListener('pointerup',let_go);c.addEventListener('pointercancel',let_go)
+for(let i=0;i<500;i++)man.step(1/120)
+const draw=()=>him.draw(man,P*dpr,c.width/2,c.height/2+(C[2]*cam[0])*P*dpr)
+// a slower device draws fewer pixels so he still moves smoothly
+let t0=performance.now(),left=0,slow=0;const go=t=>{const ms=t-t0;slow=ms<250?slow*.95+(ms>27?1:0):slow;if(slow>14&&sharp>.45){sharp*=.8;slow=0;size()}left+=Math.min(.05,(t-t0)/1000);t0=t;while(left>=1/120){man.step(1/120);left-=1/120}draw();window.frames_=(window.frames_||0)+1;requestAnimationFrame(go)};requestAnimationFrame(go)
+</script></body></html>
