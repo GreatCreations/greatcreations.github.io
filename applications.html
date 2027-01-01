@@ -1823,7 +1823,7 @@ function bindInput(){
         if(best){OVR.sid=best.idx;if(gridOn()&&(best.x<0||best.x+best.w>S.M.W))gridTo(GRID.t+(best.x<0?-1:1),true);gridFocus();updateRail();}return;}
       if(e.key==='Escape'||e.key==='Backspace'||e.key==='o'||e.key==='O'){e.preventDefault();closeOverview();return;}
       return;}
-    if(e.key==='Escape'){if(S.lift){drop(true);return;}if(S.preview||S.card){endPreview();return;}}
+    if(e.key==='Escape'){if(FIND.open){findClose();return;}if(S.lift){drop(true);return;}if(S.preview||S.card){endPreview();return;}}
     if(e.key==='Backspace'&&S.lift){drop(true);return;}
     if(e.altKey||e.metaKey)return;
     if((e.ctrlKey&&(e.key==='-'||e.key==='_'))){e.preventDefault();openOverview();return;}
@@ -1872,6 +1872,7 @@ function bindInput(){
   const works=(t,p)=>!!(p&&t.closest&&!t.closest('.grip')&&t.closest('button,input,[role=slider],[role=switch],.sld,.ring')&&(p===PEEK.p||p.kind==='dial'||p.kind==='slider'||p.kind==='toggles'));
   const inside=t=>st.contains(t)||OVR.spines.contains(t),lineOf=t=>{const b=t.closest&&t.closest('#spines button');return b?S.bind[S.bindComp.slots.findIndex(s=>s.sid===b.dataset.line)]:null;};
   addEventListener('pointerdown',e=>{const t=e.target;if(!PEEK.on||onLaunch(t))return;
+    if(FIND.open&&!FIND.pn.contains(t)){if(FIND.wrap.contains(t)||FIND.tb.contains(t)||FIND.sb.contains(t)){if(FIND.rel)return;}else{findClose();if(inside(t)&&(PEEK.p||PEEK.want)){e.stopPropagation();tap=null;live=false;return;}}}
     if(S.over.open||S.lift||!inside(t)){peekEnd(t.closest&&t.closest('.holdb'));return;}
     if(PTR.size){tap=null;return;}
     const on=pieceFrom(t);live=works(t,on);if(live){tap={id:e.pointerId,x:e.clientX,y:e.clientY,p:on,live};return;}
